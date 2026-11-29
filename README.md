@@ -16,13 +16,6 @@ ThinKV uses attention sparsity to guide KV cache quantization and eviction. Cont
 
 ## Quickstart
 
-### Try the cache with PyTorch
-
-```sh
-python -m pip install -e .
-python quickstart/pytorch/cache.py
-```
-
 ### Generate with vLLM or Transformers
 
 Set the model checkpoint and its calibration policy. Use [sparsity profiling](experiments/sparsity_profiling/README.md) to fit a policy for another checkpoint.
@@ -44,6 +37,15 @@ python quickstart/vllm/generate.py --model "$MODEL" --policy "$POLICY"
 ```sh
 python -m pip install -e '.[transformers,triton]'
 python quickstart/transformers/generate.py --model "$MODEL" --policy "$POLICY"
+```
+
+### Inspect KV cache compression on CPU
+
+This example feeds synthetic keys and values into ThinKV and reports the number of retained entries and the KV payload size. It runs without a model checkpoint.
+
+```sh
+python -m pip install -e .
+python quickstart/pytorch/cache.py
 ```
 
 [Quickstart examples](quickstart/README.md)
