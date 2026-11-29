@@ -1,0 +1,345 @@
+{
+  "policy": {
+    "layers": [
+      13,
+      14,
+      22,
+      30
+    ],
+    "low": 0.5,
+    "high": 0.625
+  },
+  "settings": {
+    "method": "recurring_bands",
+    "metric": "rowwise_1pct_recent_128",
+    "sparsity_window": 128,
+    "model": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B",
+    "fit_block_tokens": 32,
+    "refresh_period": 128,
+    "eligible_layers": [
+      13,
+      14,
+      17,
+      22,
+      24,
+      29,
+      30
+    ],
+    "discovery": [
+      {
+        "trace": "aime2024-008-seed42.npz",
+        "sha256": "de67456b030ecf7e7726c579fbeed28c4cdb2010763d8e4e9f27ac3e21ec267c",
+        "prompt_id": "aime_2024_I.9",
+        "recurrent": true,
+        "visits_low_middle_high": [
+          3,
+          9,
+          7
+        ],
+        "shares_low_middle_high": [
+          0.05,
+          0.45,
+          0.08125
+        ],
+        "median_low_middle_high": [
+          0.4712343215942383,
+          0.5675554275512695,
+          0.6768207550048828
+        ],
+        "raw_refresh_low_middle_high": [
+          20,
+          39,
+          21
+        ]
+      },
+      {
+        "trace": "aime2024-023-seed42.npz",
+        "sha256": "8e17c89090acb59aed1dbccbcbbf27f95fc58f9c31eae881a949f7a0cd0f4dba",
+        "prompt_id": "aime_2024_II.9",
+        "recurrent": true,
+        "visits_low_middle_high": [
+          7,
+          14,
+          8
+        ],
+        "shares_low_middle_high": [
+          0.125,
+          0.48125,
+          0.09375
+        ],
+        "median_low_middle_high": [
+          0.46703529357910156,
+          0.5724010467529297,
+          0.66619873046875
+        ],
+        "raw_refresh_low_middle_high": [
+          19,
+          43,
+          18
+        ]
+      }
+    ],
+    "validation": [
+      {
+        "trace": "aime2024-000-seed42.npz",
+        "sha256": "c8114b52a534d79021d60f6f60105822b74560dc13cbab9955245b5ecd2e9f51",
+        "prompt_id": "aime_2024_I.1",
+        "recurrent": true,
+        "visits_low_middle_high": [
+          2,
+          6,
+          3
+        ],
+        "shares_low_middle_high": [
+          0.0625,
+          0.5520833333333334,
+          0.09375
+        ],
+        "median_low_middle_high": [
+          0.46755313873291016,
+          0.5479106903076172,
+          0.694122314453125
+        ],
+        "raw_refresh_low_middle_high": [
+          6,
+          11,
+          8
+        ]
+      },
+      {
+        "trace": "aime2024-029-seed42.npz",
+        "sha256": "ce4e676c9ed758ca2a14dc4d536dded3ee4c1925d609aa96c96cb6ac293be009",
+        "prompt_id": "aime_2024_II.15",
+        "recurrent": false,
+        "visits_low_middle_high": [
+          3,
+          5,
+          1
+        ],
+        "shares_low_middle_high": [
+          0.040625,
+          0.625,
+          0.009375
+        ],
+        "median_low_middle_high": [
+          0.4678516387939453,
+          0.5523910522460938,
+          0.6308403015136719
+        ],
+        "raw_refresh_low_middle_high": [
+          23,
+          34,
+          23
+        ]
+      },
+      {
+        "trace": "aime2025-000-seed42.npz",
+        "sha256": "afa9022fabe3638c2af9c75549824b9fb4d3e23193e77f7d803421cdf77daf26",
+        "prompt_id": "aime_2025_I.1",
+        "recurrent": true,
+        "visits_low_middle_high": [
+          1,
+          3,
+          3
+        ],
+        "shares_low_middle_high": [
+          0.10112359550561797,
+          0.449438202247191,
+          0.14606741573033707
+        ],
+        "median_low_middle_high": [
+          0.46158409118652344,
+          0.5437431335449219,
+          0.6798534393310547
+        ],
+        "raw_refresh_low_middle_high": [
+          9,
+          10,
+          4
+        ]
+      },
+      {
+        "trace": "aime2025-026-seed42.npz",
+        "sha256": "b8b2e2dabbcd4fcf5464d79fe9f5a73d37f91698743cecdf1a7bebcc0bdeca77",
+        "prompt_id": "aime_2025_II.12",
+        "recurrent": false,
+        "visits_low_middle_high": [
+          2,
+          4,
+          1
+        ],
+        "shares_low_middle_high": [
+          0.046875,
+          0.7421875,
+          0.0234375
+        ],
+        "median_low_middle_high": [
+          0.4888439178466797,
+          0.5522403717041016,
+          0.6402053833007812
+        ],
+        "raw_refresh_low_middle_high": [
+          10,
+          15,
+          7
+        ]
+      },
+      {
+        "trace": "gsm8k-000-seed42.npz",
+        "sha256": "f3ebe64b2bf9a4a1d824a96997bc7312b0f7c9e764e3bbfe709d01cd1ef8ce3a",
+        "prompt_id": "gsm8k.test.0",
+        "recurrent": false,
+        "visits_low_middle_high": [
+          1,
+          1,
+          0
+        ],
+        "shares_low_middle_high": [
+          0.3157894736842105,
+          0.15789473684210525,
+          0.0
+        ],
+        "median_low_middle_high": [
+          0.44272518157958984,
+          0.5080165863037109,
+          null
+        ],
+        "raw_refresh_low_middle_high": [
+          2,
+          1,
+          2
+        ]
+      },
+      {
+        "trace": "gsm8k-013-seed42.npz",
+        "sha256": "7abedc7fc7b99309fa5f110b17975f7c65171bf2b1315de229bb3199438feda5",
+        "prompt_id": "gsm8k.test.13",
+        "recurrent": false,
+        "visits_low_middle_high": [
+          2,
+          2,
+          2
+        ],
+        "shares_low_middle_high": [
+          0.21875,
+          0.28125,
+          0.09375
+        ],
+        "median_low_middle_high": [
+          0.47342967987060547,
+          0.5817050933837891,
+          0.6596059799194336
+        ],
+        "raw_refresh_low_middle_high": [
+          5,
+          7,
+          4
+        ]
+      },
+      {
+        "trace": "gsm8k-042-seed42.npz",
+        "sha256": "268879aad855463b1ca3b82188ff6c0dbe47749d14d24d8dd63bd2f00449599f",
+        "prompt_id": "gsm8k.test.42",
+        "recurrent": false,
+        "visits_low_middle_high": [
+          1,
+          0,
+          0
+        ],
+        "shares_low_middle_high": [
+          0.16,
+          0.0,
+          0.0
+        ],
+        "median_low_middle_high": [
+          0.47281932830810547,
+          null,
+          null
+        ],
+        "raw_refresh_low_middle_high": [
+          4,
+          2,
+          1
+        ]
+      },
+      {
+        "trace": "livecodebench-006-seed42.npz",
+        "sha256": "8679015bd4f9f8869742d2430c908567ee64593feac2c1f93fff420fa882bdaa",
+        "prompt_id": "lcb.v1.1899_B",
+        "recurrent": false,
+        "visits_low_middle_high": [
+          1,
+          7,
+          6
+        ],
+        "shares_low_middle_high": [
+          0.03125,
+          0.4609375,
+          0.171875
+        ],
+        "median_low_middle_high": [
+          0.4896564483642578,
+          0.5678672790527344,
+          0.6853427886962891
+        ],
+        "raw_refresh_low_middle_high": [
+          7,
+          13,
+          12
+        ]
+      },
+      {
+        "trace": "livecodebench-015-seed42.npz",
+        "sha256": "30fc9fba1482af4c9dfd2602f008a1412eed7e0864806dac955958711b6ecb37",
+        "prompt_id": "lcb.v1.2757",
+        "recurrent": false,
+        "visits_low_middle_high": [
+          5,
+          5,
+          0
+        ],
+        "shares_low_middle_high": [
+          0.140625,
+          0.6015625,
+          0.0
+        ],
+        "median_low_middle_high": [
+          0.45960140228271484,
+          0.5533447265625,
+          null
+        ],
+        "raw_refresh_low_middle_high": [
+          7,
+          21,
+          4
+        ]
+      },
+      {
+        "trace": "livecodebench-034-seed42.npz",
+        "sha256": "4c890329af3b10456c02deeeaba0463fb96a6953e6a8191421e6d3d2735875e6",
+        "prompt_id": "lcb.v1.2827",
+        "recurrent": false,
+        "visits_low_middle_high": [
+          2,
+          4,
+          1
+        ],
+        "shares_low_middle_high": [
+          0.0625,
+          0.515625,
+          0.0234375
+        ],
+        "median_low_middle_high": [
+          0.47324657440185547,
+          0.5520992279052734,
+          0.6360034942626953
+        ],
+        "raw_refresh_low_middle_high": [
+          14,
+          11,
+          7
+        ]
+      }
+    ]
+  }
+}

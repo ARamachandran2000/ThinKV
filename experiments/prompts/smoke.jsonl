@@ -1,0 +1,4 @@
+{"id":"smoke.sum-squares","prompt":"Find the sum of the first ten positive integer squares. Give the final answer in a LaTeX box.","answer":"385"}
+{"id":"smoke.product","prompt":"What is 23 times 19? Give the final answer in a LaTeX box.","answer":"437"}
+{"id":"smoke.rectangle","prompt":"A rectangle is 7 units long and 6 units wide. What is its area? Give the final answer in a LaTeX box.","answer":"42"}
+{"id":"smoke.distance","prompt":"A cyclist travels 12 kilometers per hour for 3 hours. How many kilometers do they travel? Give the final answer in a LaTeX box.","answer":"36"}

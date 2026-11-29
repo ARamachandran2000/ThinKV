@@ -1,0 +1,16 @@
+[
+  {
+    "file": "aime2024-008-seed42.npz",
+    "source_sha256": "de67456b030ecf7e7726c579fbeed28c4cdb2010763d8e4e9f27ac3e21ec267c",
+    "sha256": "90ff0080804644ce88150a7a155a8d8b8dd356bbfcf48d28a1263f1c12b7be89",
+    "sample_id": "aime_2024_I.9",
+    "tokens": 10240
+  },
+  {
+    "file": "aime2024-023-seed42.npz",
+    "source_sha256": "8e17c89090acb59aed1dbccbcbbf27f95fc58f9c31eae881a949f7a0cd0f4dba",
+    "sha256": "41803ca72d0491eecebbfdc05b5414555ba46ddf73f0255822eb24836f808454",
+    "sample_id": "aime_2024_II.9",
+    "tokens": 10240
+  }
+]

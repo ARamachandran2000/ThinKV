@@ -1,0 +1,9 @@
+include .gitignore AGENTS.md CONTRIBUTING.md CITATION.cff LICENSE NOTICE README.md
+graft .github
+graft quickstart
+graft configs
+graft experiments
+graft skills
+prune .local
+prune runs
+global-exclude __pycache__ *.py[cod] .DS_Store

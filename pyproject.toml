@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "thinkv"
+version = "0.1.0"
+description = "Thought-adaptive KV cache compression for reasoning models"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["torch>=2.4", "numpy>=1.24", "scipy>=1.10"]
+keywords = ["kv-cache", "inference", "quantization", "reasoning"]
+[project.urls]
+Paper = "https://proceedings.iclr.cc/paper_files/paper/2026/hash/b2b502c3629beadda06311386d2c6f73-Abstract-Conference.html"
+
+[project.scripts]
+thinkv-eval = "thinkv.evaluation:main"
+
+[project.optional-dependencies]
+transformers = ["transformers>=5.22,<5.23"]
+offload = ["accelerate>=1.16,<2", "transformers>=5.22,<5.23"]
+triton = ["triton>=3.4,<4"]
+math = ["math-verify[antlr4-13-2]>=0.9,<0.10"]
+vllm = ["vllm==0.34.0", "transformers>=5.22,<5.23", "triton>=3.4,<4"]
+plots = ["matplotlib>=3.8"]
+profiling = ["transformers>=5.22,<5.23", "accelerate>=1.16,<2", "matplotlib>=3.8", "pyarrow>=15"]
+dev = ["build>=1.2", "transformers>=5.22,<5.23"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
