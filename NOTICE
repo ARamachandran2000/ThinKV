@@ -1,18 +1,20 @@
 The ThinKV source code is licensed under the MIT License. See LICENSE.
 
-The README image is Figure 8 from ThinKV: Thought-Adaptive KV Cache Compression
-for Efficient Reasoning Models, by Akshat Ramachandran, Marina Neseem, Charbel
-Sakr, Rangharajan Venkatesan, Brucek Khailany, and Tushar Krishna (ICLR 2026).
-The image was cropped from the proceedings PDF. The paper is available under
-CC BY 4.0 at https://arxiv.org/abs/2510.01290.
-License: https://creativecommons.org/licenses/by/4.0/
+The ThinKV serving adapter extends vLLM's v1 scheduler and worker interfaces.
+vLLM is licensed under Apache-2.0. https://github.com/vllm-project/vllm
+Continuous Thinking builds on the paged KV cache design introduced in
+PagedAttention by Woosuk Kwon and colleagues. https://arxiv.org/abs/2309.06180
+
+The ThinKV model adapter uses Hugging Face Transformers model layers and
+rotary embeddings. Transformers is licensed under Apache-2.0.
+https://github.com/huggingface/transformers
 
 The quinary codec uses the AutoFP2 codebook described in AutoEMatic,
 https://arxiv.org/abs/2611.10165.
 
-The runtime uses PyTorch, NumPy and SciPy. Transformers, Accelerate, Triton,
-vLLM, Math-Verify, PyArrow and Matplotlib are optional dependencies installed
-separately. Model checkpoints and external benchmark datasets are also separate.
+The runtime uses PyTorch, NumPy and SciPy. Transformers, vLLM, Accelerate,
+Triton, Math-Verify, PyArrow and Matplotlib are optional dependencies.
+Model checkpoints and external benchmark datasets are obtained separately.
 
 The R-KV benchmark uses a separate installation of the upstream Hugging Face
 adapter by Zefan Cai and the R-KV contributors, licensed under Apache-2.0.
