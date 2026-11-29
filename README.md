@@ -16,8 +16,6 @@ ThinKV uses attention sparsity to guide KV cache quantization and eviction. Cont
 
 ## Quickstart
 
-### Generate with vLLM or Transformers
-
 Set the model checkpoint and its calibration policy. Use [sparsity profiling](experiments/sparsity_profiling/README.md) to fit a policy for another checkpoint.
 
 ```sh
@@ -25,30 +23,19 @@ MODEL=/path/to/DeepSeek-R1-Distill-Llama-8B
 POLICY=configs/policies/deepseek-r1-distill-llama-8b.json
 ```
 
-**vLLM**
+### vLLM
 
 ```sh
 python -m pip install -e '.[vllm]'
 python quickstart/vllm/generate.py --model "$MODEL" --policy "$POLICY"
 ```
 
-**Transformers**
+### Transformers
 
 ```sh
 python -m pip install -e '.[transformers,triton]'
 python quickstart/transformers/generate.py --model "$MODEL" --policy "$POLICY"
 ```
-
-### Inspect KV cache compression on CPU
-
-This example feeds synthetic keys and values into ThinKV and reports the number of retained entries and the KV payload size. It runs without a model checkpoint.
-
-```sh
-python -m pip install -e .
-python quickstart/pytorch/cache.py
-```
-
-[Quickstart examples](quickstart/README.md)
 
 ## Results
 
@@ -70,7 +57,7 @@ python quickstart/pytorch/cache.py
 | --- | --- |
 | [`src/thinkv/`](src/thinkv/) | Cache, quantization, eviction, CUDA kernels, and runtime adapters |
 | [`configs/`](configs/) | Model policies |
-| [`quickstart/`](quickstart/) | Runnable PyTorch, Transformers, and vLLM examples |
+| [`quickstart/`](quickstart/) | Runtime examples |
 | [`experiments/`](experiments/) | Sparsity profiling and benchmarks |
 
 Use [AGENTS.md](AGENTS.md) to navigate the implementation and the [benchmark skill](skills/run-benchmark/SKILL.md) to measure a model or dataset. See [CONTRIBUTING.md](CONTRIBUTING.md) for local development.
