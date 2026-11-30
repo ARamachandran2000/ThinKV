@@ -66,7 +66,7 @@ class _RequestSlot:
         if decode_tokens % cache.config.refresh_period == 0:
             return None
         segments = self.shadow if self.shadow is not None else cache._segments
-        _, routes = cache._plan_step(segments, decode_tokens, None)
+        _, routes, _ = cache._plan_step(segments, decode_tokens, None)
         if (len(routes) != len(segments) or routes[-1].source is not segments[-1]
                 or routes[-1].operations != ["append"]):
             return None

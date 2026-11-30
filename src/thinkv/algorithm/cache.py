@@ -2,6 +2,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 import math
+from statistics import median
 
 import torch
 
@@ -229,6 +230,7 @@ class ThinKVCache:
         self._arena = (_PackedArena(arena_chunk_groups) if arena_chunk_groups is not None else packed_arena)
         self._closed = False
         self.config = config
+        self._history_budget = config.budget
         layer_type = _DevicePagedLayer if device_placement else _PagedLayer
         self._pages = (tuple(layer_type(page_size, group_size=config.group_size) for _ in range(num_layers))
                        if page_size else None)
@@ -246,6 +248,46 @@ class ThinKVCache:
     @property
     def needs_refresh(self) -> bool:
         return self._decode_tokens % self.config.refresh_period == 0
+
+    @property
+    def history_budget(self) -> int:
+        """Committed history limit for this request, excluding the recent window."""
+        return self._history_budget
+
+    @property
+    def needs_budget_probe(self) -> bool:
+        """Check whether history could reach the limit by the next refresh."""
+        ceiling = self.config.adaptive_max_budget
+        return (ceiling is not None and self._history_budget < ceiling and self.needs_refresh
+                and sum(s.info.history_tokens for s in self._segments) + self.config.refresh_period
+                > self._history_budget)
+
+    def _admission_budget(self, tokens: int) -> int:
+        budget = self._history_budget
+        ceiling = self.config.adaptive_max_budget
+        if ceiling is not None:
+            required = max(0, tokens + self.config.refresh_period - self.config.recent_window)
+            while budget < min(ceiling, required):
+                budget = min(ceiling, 2 * budget)
+        return budget
+
+    def _next_budget(self, sparsities: Mapping[int, float], thought: Thought,
+                     history_attention: Mapping[int, float] | None) -> int:
+        budget = self._history_budget
+        ceiling = self.config.adaptive_max_budget
+        if ceiling is None or not self.needs_budget_probe:
+            return budget
+        layers = self.config.thought_policy.layers
+        if history_attention is None:
+            # Cache-only callers can use breadth from their existing sparsity probe.
+            needs_history = median(sparsities[index] for index in layers) <= self.config.thought_policy.low
+        else:
+            if any(index not in history_attention or not 0 <= history_attention[index] <= 1 for index in layers):
+                raise ValueError("history attention needs a finite fraction for each calibrated layer")
+            # Carry more context across a change of thought when the query still attends to old history.
+            boundary = self._decode_tokens and thought is not self._segments[-1].info.thought
+            needs_history = median(history_attention[index] for index in layers) >= (0.125 if boundary else 0.25)
+        return min(ceiling, 2 * budget) if needs_history else budget
 
     def _require_open(self) -> None:
         if self._closed:
@@ -387,12 +429,12 @@ class ThinKVCache:
             target = segment.info.recent_tokens + min(segment.info.history_tokens, self.config.retention[stage])
             segment.shrink(target, stage + 1)
 
-    def _enforce_budget(self, segments: list[_Route], *, active: bool) -> None:
+    def _enforce_budget(self, segments: list[_Route], *, active: bool, budget: int) -> None:
         if self.config.components is Components.TBQ:
             return
         protected_prefix = self._prefill_tokens if self.config.prefill_last_resort else 0
         size = sum(seg.info.history_tokens for seg in segments)
-        while size > self.config.budget:
+        while size > budget:
             eligible = []
             for index, segment in enumerate(segments):
                 info = segment.info
@@ -418,7 +460,7 @@ class ThinKVCache:
                 index = min(closed, key=lambda j: (segments[j].info.start < protected_prefix,
                                                    segments[j].info.thought, segments[j].info.start))
                 old = segments[index]
-                removed = min(size - self.config.budget, old.info.history_tokens)
+                removed = min(size - budget, old.info.history_tokens)
                 if removed == old.info.length:
                     segments.pop(index)
                 else:
@@ -430,8 +472,8 @@ class ThinKVCache:
                 # A configured budget can be smaller than a single retention floor.
                 segment = segments[0]
                 recent = segment.info.recent_tokens
-                segment.shrink(self.config.budget + recent, segment.info.eviction_count, protect_newest=not recent)
-                size = self.config.budget
+                segment.shrink(budget + recent, segment.info.eviction_count, protect_newest=not recent)
+                size = budget
 
     def _apply(self, route: _Route, index: int, data: LayerKV | None) -> _Buffer:
         buffer = route.apply(index, data, self.config)
@@ -470,7 +512,8 @@ class ThinKVCache:
                 partial = LayerKV(key[:, start:stop], value[:, start:stop], _positions(key[:, start:stop], start))
                 buffers.append(_Buffer().append(partial, info.format, group, recent).seal(info.format, group, recent))
             routes.append(_Route(info, _Segment(info, tuple(buffers))))
-        self._enforce_budget(routes, active=False)
+        budget = self._admission_budget(tokens)
+        self._enforce_budget(routes, active=False, budget=budget)
         segments = tuple(
             _Segment(route.info, tuple(self._apply(route, i, None) for i in range(self.num_layers)))
             for route in routes
@@ -488,15 +531,19 @@ class ThinKVCache:
         self._segments = segments
         self._prefill_tokens = tokens
         self._layer_specs = specs
+        self._history_budget = budget
 
-    def begin_step(self, sparsities: Mapping[int, float] | None = None) -> "DecodeStep":
+    def begin_step(self, sparsities: Mapping[int, float] | None = None, *,
+                   history_attention: Mapping[int, float] | None = None) -> "DecodeStep":
         """Plan one decode token for layerwise execution with an atomic commit."""
         self._require_open()
-        thought, routes = self._plan_step(self._segments, self._decode_tokens, sparsities)
-        return DecodeStep(self, thought, routes)
+        thought, routes, budget = self._plan_step(self._segments, self._decode_tokens, sparsities,
+                                                history_attention=history_attention)
+        return DecodeStep(self, thought, routes, budget=budget)
 
     def _plan_step(self, segments: tuple[_Segment, ...], decode_tokens: int,
-                   sparsities: Mapping[int, float] | None) -> tuple[Thought, list[_Route]]:
+                   sparsities: Mapping[int, float] | None, *, history_attention: Mapping[int, float] | None = None
+                   ) -> tuple[Thought, list[_Route], int]:
         routes = [_Route(segment.info, segment) for segment in segments]
         window = self.config.recent_window
         position = self._prefill_tokens + decode_tokens
@@ -530,18 +577,23 @@ class ThinKVCache:
         active.operations.append("append")
         active.info = replace(active.info, length=active.info.length + 1,
                               recent_tokens=active.info.recent_tokens + int(window > 0))
-        self._enforce_budget(routes, active=True)
-        return thought, routes
+        # Controller shadow steps never cross a refresh, so their committed budget remains valid.
+        budget = self._history_budget
+        if sparsities is not None:
+            budget = self._next_budget(sparsities, thought, history_attention)
+        self._enforce_budget(routes, active=True, budget=budget)
+        return thought, routes, budget
 
     @torch.no_grad()
     def step(
         self,
         layers: Sequence[tuple[torch.Tensor, torch.Tensor]],
         sparsities: Mapping[int, float] | None = None,
+        *, history_attention: Mapping[int, float] | None = None,
     ) -> Thought:
         """Append one decode token across layers, returning its assigned thought."""
         self._require_layer_count(layers)
-        with self.begin_step(sparsities) as transaction:
+        with self.begin_step(sparsities, history_attention=history_attention) as transaction:
             for index, (key, value) in enumerate(layers):
                 transaction._stage(index, key, value)
             return transaction.commit()
@@ -581,10 +633,11 @@ class ThinKVCache:
 class DecodeStep:
     """Stage a layer's new KV, attend to its updated cache, then commit all layers."""
 
-    def __init__(self, cache: ThinKVCache, thought: Thought, routes: list[_Route]):
+    def __init__(self, cache: ThinKVCache, thought: Thought, routes: list[_Route], *, budget: int | None = None):
         self._cache = cache
         self.thought = thought
         self.position = cache.next_position
+        self._budget = cache.history_budget if budget is None else budget
         self._routes = routes
         self._can_stage_tail = (bool(routes) and len(routes) == len(cache._segments)
                                 and routes[-1].source is cache._segments[-1]
@@ -738,6 +791,7 @@ class DecodeStep:
         cache._pages = prepared.pages
         cache._decode_tokens = prepared.decode_tokens
         cache._thought_tokens = prepared.thought_tokens
+        cache._history_budget = self._budget
         self.abort()
         return self.thought
 

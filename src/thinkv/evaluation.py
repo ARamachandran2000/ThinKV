@@ -195,6 +195,8 @@ def _generate(session, input_ids, max_tokens: int, eos_ids: set[int],
                 "prefill_retained": sum(segment.length for segment in segments if segment.start < input_ids.shape[1]),
                 "retained_tokens": len(session.cache),
             })
+            if session.cache.config.adaptive_max_budget is not None:
+                refresh[-1]["history_budget"] = session.cache.history_budget
         token = _choose(logits, sampling, generator)
         generated.append(token.item())
         if progress_label is not None and len(generated) % 2048 == 0:
@@ -214,6 +216,8 @@ def _generate(session, input_ids, max_tokens: int, eos_ids: set[int],
     }
     if record:
         metrics["refresh"] = refresh
+    if isinstance(session, TransformersThinKV) and session.cache.config.adaptive_max_budget is not None:
+        metrics["history_budget"] = session.cache.history_budget
     if isinstance(session, TransformersThinKV) and session.sparsity_window is not None:
         metrics["sparsity_history_bytes"] = session.sparsity_history_bytes
     return generated, metrics
@@ -363,6 +367,8 @@ def _parser() -> argparse.ArgumentParser:
     benchmark.add_argument("--layers", type=int, nargs="+", help="zero-based layers with manual thresholds")
     benchmark.add_argument("--backend", nargs="+", choices=("reference", "paged", "triton"), default=["reference"])
     benchmark.add_argument("--budget", type=_positive, default=ThinKVConfig.budget)
+    benchmark.add_argument("--adaptive-budget", action=argparse.BooleanOptionalAction, default=False,
+                           help="allow history to grow up to four times the base budget")
     benchmark.add_argument("--refresh-period", type=_positive, help="override the calibration policy's refresh period")
     benchmark.add_argument("--group-size", type=_positive, default=ThinKVConfig.group_size)
     benchmark.add_argument("--page-size", type=_positive, default=8)
@@ -539,11 +545,14 @@ def _benchmark(args, model, tokenizer, metadata: dict, prompts: list[Prompt], de
                           transition_format=Format(args.transition_format), initial_reasoning=args.initial_reasoning,
                           recent_window=args.recent_window, prefill_last_resort=args.prefill_last_resort,
                           prefill_full_precision=getattr(args, "prompt_precision", "quantized") == "source",
-                          eviction_policy=getattr(args, "eviction_policy", ThinKVConfig.eviction_policy))
+                          eviction_policy=getattr(args, "eviction_policy", ThinKVConfig.eviction_policy),
+                          adaptive_max_budget=4 * args.budget if getattr(args, "adaptive_budget", False) else None)
     backends = tuple(dict.fromkeys(("native", *args.backend)))
     batch_backends = tuple(kind for kind in backends if args.batch_size > 1 and kind in ("paged", "triton"))
     solo_backends = tuple(kind for kind in backends if kind not in batch_backends)
     compression = asdict(config)
+    if config.adaptive_max_budget is None:
+        del compression["adaptive_max_budget"]
     if config.components is Components.BOTH:
         del compression["components"]  # Preserve the settings of existing full-algorithm checkpoints.
     if config.transition_format is Format.TERNARY:

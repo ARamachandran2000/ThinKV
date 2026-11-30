@@ -9,7 +9,7 @@ import torch
 from thinkv.storage.arena import PackedArena
 from thinkv.algorithm.cache import DecodeStep, ThinKVCache
 from thinkv.runtime.cuda_graphs import DecodeGraphs
-from thinkv.algorithm.policy import ThinKVConfig, decode_sparsity
+from thinkv.algorithm.policy import ThinKVConfig, _decode_logits, decode_sparsity
 
 
 def _mapped_device(value) -> torch.device | None:
@@ -110,20 +110,33 @@ def _recent_logits(query: torch.Tensor, key: torch.Tensor, recent: torch.Tensor)
     return ((grouped @ keys.transpose(-1, -2)).float() * (dim ** -0.5)).reshape(-1, 1, keys.shape[1])
 
 
+def _historical_attention(cache: ThinKVCache, query: torch.Tensor, keys: torch.Tensor,
+                          positions: torch.Tensor) -> float:
+    """Measure attention to older generated keys, using each head's physical positions."""
+    horizon = max(cache.config.refresh_period, cache.config.recent_window)
+    old = (positions >= cache._prefill_tokens) & (positions <= cache.next_position - horizon)
+    weights = _decode_logits(query, keys).softmax(-1)[..., :-1]
+    return (weights * old[:, None, :]).sum(-1).mean().clamp(0, 1).item()
+
+
 class _Probe:
     """Supply retained K/V plus the candidate, without touching cache state."""
 
-    def __init__(self, cache: ThinKVCache, recent_keys: dict[int, torch.Tensor]):
+    def __init__(self, cache: ThinKVCache, recent_keys: dict[int, torch.Tensor],
+                 history_attention: dict[int, float] | None = None):
         self.cache = cache
         self.recent_keys = recent_keys
         self.query: torch.Tensor | None = None
         self.sparsities: dict[int, float] = {}
+        self.history_attention = history_attention
 
     def update(self, key: torch.Tensor, value: torch.Tensor, layer_idx: int) -> tuple[torch.Tensor, torch.Tensor]:
         layer = self.cache.layer(layer_idx)
         all_keys = torch.cat((layer.keys, key[0]), dim=1)
         all_values = torch.cat((layer.values, value[0]), dim=1)
         if self.query is not None:
+            if self.history_attention is not None:
+                self.history_attention[layer_idx] = _historical_attention(self.cache, self.query, all_keys, layer.positions)
             recent = self.recent_keys.get(layer_idx)
             if recent is not None:
                 logits = _recent_logits(self.query, key[0], recent)
@@ -416,13 +429,14 @@ class TransformersThinKV:
             raise ValueError("prefill the session before decoding")
 
     def _refresh_scores(self, embedding: torch.Tensor, positions: torch.Tensor,
-                        rotary: tuple) -> dict[int, float] | None:
+                        rotary: tuple, *, history_attention: dict[int, float] | None = None
+                        ) -> dict[int, float] | None:
         if not self.cache.needs_refresh:
             return None
         if self._packed_refresh:
-            return _packed_recent_scores((self,), embedding, rotary)[0]
+            return _packed_recent_scores((self,), embedding, rotary, history_attention=[history_attention])[0]
         selected = set(self.cache.config.thought_policy.layers)
-        probe = _Probe(self.cache, self._recent_keys)
+        probe = _Probe(self.cache, self._recent_keys, history_attention)
         hidden = embedding
         for index in range(max(selected) + 1):
             layer = self.model.model.layers[index]
@@ -447,8 +461,9 @@ class TransformersThinKV:
         embedding = backbone.embed_tokens(input_ids)
         positions = torch.full_like(input_ids, self.cache.next_position)
         rotary = backbone.rotary_emb(embedding, positions)
-        scores = self._refresh_scores(embedding, positions, rotary)
-        with self.cache.begin_step(scores) as step:
+        history_attention = {} if self.cache.needs_budget_probe else None
+        scores = self._refresh_scores(embedding, positions, rotary, history_attention=history_attention)
+        with self.cache.begin_step(scores, history_attention=history_attention) as step:
             projected = dict.fromkeys(self._recent_keys)
             hidden = embedding
             if self._paged:
@@ -489,7 +504,8 @@ class TransformersThinKV:
 
 
 def _packed_recent_scores(sessions: Sequence[TransformersThinKV], hidden: torch.Tensor,
-                          rotary: tuple) -> list[dict[int, float]]:
+                          rotary: tuple, *, history_attention: Sequence[dict[int, float] | None] | None = None
+                          ) -> list[dict[int, float]]:
     """Read committed pages and the candidate without starting a cache transaction."""
     try:
         from .kernels.attention import attend_batch
@@ -513,6 +529,11 @@ def _packed_recent_scores(sessions: Sequence[TransformersThinKV], hidden: torch.
                     logits = _recent_logits(query[row], key[row], session._recent_keys[index])
                     finite.append(logits.isfinite().all())
                     scores[row][index] = _recent_sparsity(logits).reshape(())
+                    if history_attention is not None and history_attention[row] is not None:
+                        retained = session.cache.layer(index)
+                        keys = torch.cat((retained.keys, key[row]), dim=1)
+                        history_attention[row][index] = _historical_attention(
+                            session.cache, query[row], keys, retained.positions)
             if index == last:
                 break
             pages = tuple(s.cache._pages[index] for s in sessions)
@@ -531,15 +552,18 @@ def _packed_recent_scores(sessions: Sequence[TransformersThinKV], hidden: torch.
 
 
 def _batch_refresh_scores(sessions: Sequence[TransformersThinKV], hidden: torch.Tensor,
-                          positions: torch.Tensor, rotary: tuple) -> list[dict[int, float] | None]:
+                          positions: torch.Tensor, rotary: tuple, history_attention: Sequence[dict[int, float] | None]
+                          ) -> list[dict[int, float] | None]:
     rows = [row for row, s in enumerate(sessions) if s._packed_refresh and s.cache.needs_refresh]
     scores = [None if s._packed_refresh else s._refresh_scores(
-        hidden[row:row + 1], positions[row:row + 1], tuple(part[row:row + 1] for part in rotary))
+        hidden[row:row + 1], positions[row:row + 1], tuple(part[row:row + 1] for part in rotary),
+        history_attention=history_attention[row])
         for row, s in enumerate(sessions)]
     if rows:
         indices = torch.tensor(rows, dtype=torch.long, device=hidden.device)
         values = _packed_recent_scores(tuple(sessions[row] for row in rows), hidden.index_select(0, indices),
-                                       tuple(part.index_select(0, indices) for part in rotary))
+                                       tuple(part.index_select(0, indices) for part in rotary),
+                                       history_attention=[history_attention[row] for row in rows])
         for row, score in zip(rows, values):
             scores[row] = score
     return scores
@@ -578,11 +602,13 @@ def decode_batch(sessions: Sequence[TransformersThinKV], input_ids: torch.Tensor
     hidden = backbone.embed_tokens(input_ids)
     positions = torch.tensor([[s.cache.next_position] for s in sessions], device=first.device)
     rotary = backbone.rotary_emb(hidden, positions)
-    scores = _batch_refresh_scores(sessions, hidden, positions, rotary)
+    history_attention = [{} if s.cache.needs_budget_probe else None for s in sessions]
+    scores = _batch_refresh_scores(sessions, hidden, positions, rotary, history_attention)
     # The newest K/V remain raw, so speculative staging cannot feed them to a packer or eviction.
     invalid = torch.zeros((), device=first.device, dtype=torch.int32) if defer_qkv_validation else None
     with ExitStack() as transactions:
-        steps = [transactions.enter_context(s.cache.begin_step(score)) for s, score in zip(sessions, scores)]
+        steps = [transactions.enter_context(s.cache.begin_step(score, history_attention=attention))
+                 for s, score, attention in zip(sessions, scores, history_attention, strict=True)]
         projected = [dict.fromkeys(s._recent_keys) for s in sessions]
         if graphs is None or len(sessions) > graphs.max_batch_size:
             for layer in backbone.layers:

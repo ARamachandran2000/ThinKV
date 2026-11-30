@@ -292,6 +292,8 @@ def main():
     parser.add_argument("--answer-matching", choices=("exact", "math"), default="exact")
     parser.add_argument("--warmup-tokens", type=int, default=160)
     parser.add_argument("--budget", type=_positive, default=ThinKVConfig.budget)
+    parser.add_argument("--adaptive-budget", action=argparse.BooleanOptionalAction, default=False,
+                        help="allow history to grow up to four times the base budget")
     parser.add_argument("--recent-window", type=int, default=ThinKVConfig.recent_window)
     parser.add_argument("--transition-format", choices=("ternary", "quinary", "nvfp4"),
                         default=ThinKVConfig.transition_format.value)
@@ -342,8 +344,11 @@ def main():
                           prefill_last_resort=args.prefill_last_resort,
                           prefill_full_precision=args.prompt_precision == "source", eviction_policy=args.eviction_policy,
                           transition_format=args.transition_format,
-                          reasoning_format=args.reasoning_format, components=args.components)
+                          reasoning_format=args.reasoning_format, components=args.components,
+                          adaptive_max_budget=4 * args.budget if args.adaptive_budget else None)
     compression = asdict(config)
+    if config.adaptive_max_budget is None:
+        del compression["adaptive_max_budget"]
     if not config.initial_reasoning:
         del compression["initial_reasoning"]
     if not config.recent_window:

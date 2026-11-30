@@ -417,6 +417,8 @@ class ThinKVVllmWorker(WorkerBase):
                 "retained_history": sum(info.history_tokens for info in segments),
                 "compressed_segments": sum(info.eviction_count > 0 for info in segments),
             }
+            if cache.config.adaptive_max_budget is not None:
+                requests[key]["history_budget"] = cache.history_budget
         return requests
 
     def thinkv_graph_usage(self) -> dict:

@@ -87,6 +87,7 @@ class ThinKVConfig:
     prefill_last_resort: bool = True
     prefill_full_precision: bool = False
     eviction_policy: EvictionPolicy = EvictionPolicy.BUDGET
+    adaptive_max_budget: int | None = None
 
     @classmethod
     def from_dict(cls, settings: Mapping, *, archived: bool = False) -> "ThinKVConfig":
@@ -130,6 +131,12 @@ class ThinKVConfig:
         object.__setattr__(self, "eviction_policy", EvictionPolicy(self.eviction_policy))
         if type(self.recent_window) is not int or self.recent_window < 0:
             raise ValueError("recent_window must be a nonnegative integer")
+        if self.adaptive_max_budget is not None:
+            if type(self.adaptive_max_budget) is not int or self.adaptive_max_budget <= self.budget:
+                raise ValueError("adaptive_max_budget must be an integer greater than budget")
+            if (self.components is Components.TBQ or not self.hard_budget
+                    or self.eviction_policy is not EvictionPolicy.BUDGET):
+                raise ValueError("adaptive retention requires hard, budget-driven eviction")
 
     def format_for(self, thought: Thought) -> Format:
         if self.components is Components.TBE:

@@ -37,6 +37,8 @@ python -m pip install -e '.[transformers,triton]'
 python quickstart/transformers/generate.py --model "$MODEL" --policy "$POLICY"
 ```
 
+Pass `--adaptive-budget` to enable per-request budget growth. [Adaptive retention](quickstart/README.md#adaptive-retention)
+
 ## Results
 
 <p align="center">

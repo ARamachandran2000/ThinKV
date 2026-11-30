@@ -19,14 +19,19 @@ def main() -> None:
     parser.add_argument("--prompt", default="Find the sum of the first ten squares.")
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--max-new-tokens", type=int, default=32)
+    parser.add_argument("--adaptive-budget", action=argparse.BooleanOptionalAction, default=False,
+                        help="allow the history budget to grow per request")
     args = parser.parse_args()
     device = torch.device(args.device)
     use_triton = device.type == "cuda" and find_spec("triton") is not None
 
     saved = json.loads(args.policy.read_text(encoding="utf-8"))
     settings = saved.get("settings", {})
-    config = ThinKVConfig(ThoughtPolicy(**saved["policy"]),
-                          refresh_period=settings.get("refresh_period", ThinKVConfig.refresh_period))
+    config = ThinKVConfig(
+        ThoughtPolicy(**saved["policy"]),
+        refresh_period=settings.get("refresh_period", ThinKVConfig.refresh_period),
+        adaptive_max_budget=4 * ThinKVConfig.budget if args.adaptive_budget else None,
+    )
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForCausalLM.from_pretrained(
         args.model, dtype=torch.bfloat16 if device.type == "cuda" else torch.float32,

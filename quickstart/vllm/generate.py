@@ -16,6 +16,8 @@ def main() -> None:
     parser.add_argument("--prompt", action="append", help="submit once per prompt")
     parser.add_argument("--max-new-tokens", type=int, default=32)
     parser.add_argument("--max-model-len", type=int, default=2048)
+    parser.add_argument("--adaptive-budget", action=argparse.BooleanOptionalAction, default=False,
+                        help="allow the history budget to grow per request")
     args = parser.parse_args()
     os.environ.setdefault("VLLM_ENABLE_V1_MULTIPROCESSING", "0")
     from vllm import LLM, SamplingParams
@@ -25,6 +27,7 @@ def main() -> None:
     compression = ThinKVConfig(
         ThoughtPolicy(**saved["policy"]),
         refresh_period=settings.get("refresh_period", ThinKVConfig.refresh_period),
+        adaptive_max_budget=4 * ThinKVConfig.budget if args.adaptive_budget else None,
     )
     prompts = args.prompt or ["Find the sum of the first ten squares."]
     llm = LLM(
