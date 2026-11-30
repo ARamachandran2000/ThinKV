@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/b2b502c3629beadda06311386d2c6f73-Abstract-Conference.html">ICLR 2026 paper</a> ·
   <a href="#quickstart">Quickstart</a> ·
+  <a href="#new-features">New Features</a> ·
   <a href="#results">Results</a> ·
   <a href="experiments/README.md">Experiments</a> ·
   <a href="AGENTS.md">Agent guide</a>
@@ -13,6 +14,13 @@
 ---
 
 ThinKV uses attention sparsity to guide KV cache quantization and eviction. Continuous Thinking reuses freed cache slots in place.
+
+## New Features
+
+- **2026-11-30 · Adaptive retention.** Enable per-request budget growth with `--adaptive-budget`. [Usage](quickstart/README.md#adaptive-retention)
+- **2026-11-28 · vLLM decode.** The ThinKV worker supports Continuous Thinking page reuse, CUDA graph replay, and fused KV decode.
+- **2026-11-28 · Recent KV window.** The default keeps up to 1,024 historical entries and a separate 32-entry source-precision window. Under budget pressure, eviction starts with generated history.
+- **2026-11-28 · Quinary transition quantization.** Set `transition_format="quinary"` to use the five-level AutoFP2 codebook in ThinKV’s packed 4-bit layout. [AutoEMatic](https://arxiv.org/pdf/2611.10165)
 
 ## Quickstart
 
@@ -37,8 +45,6 @@ python -m pip install -e '.[transformers,triton]'
 python quickstart/transformers/generate.py --model "$MODEL" --policy "$POLICY"
 ```
 
-Pass `--adaptive-budget` to enable per-request budget growth. [Adaptive retention](quickstart/README.md#adaptive-retention)
-
 ## Results
 
 <p align="center">
@@ -46,12 +52,6 @@ Pass `--adaptive-budget` to enable per-request budget growth. [Adaptive retentio
 </p>
 
 <p align="center"><em>Pass@1 across KV token budgets on AIME, LiveCodeBench, and MATH-500.</em> <a href="https://proceedings.iclr.cc/paper_files/paper/2026/file/b2b502c3629beadda06311386d2c6f73-Paper-Conference.pdf#page=7">Figure 8</a></p>
-
-## Changes since the paper
-
-- **Retention.** The default is 1,024 historical entries and a separate 32-entry source-precision window. Under budget pressure, eviction starts with generated history.
-- **Decode.** ThinKV’s vLLM worker manages Continuous Thinking page placement and attention. The GPU controller uses CUDA graphs, and fused attention shares dequantized K/V across query heads and appends the current K/V pair.
-- **Quantization.** NVFP4 and ternary are the default formats. Quinary is available with `transition_format="quinary"`. It uses the five-level AutoFP2 codebook in ThinKV’s packed 4-bit layout. [AutoEMatic](https://arxiv.org/pdf/2611.10165)
 
 ## Repository layout
 
