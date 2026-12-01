@@ -1,6 +1,6 @@
 # Working on ThinKV
 
-Start with the [README](README.md) for the method and the [quickstart](quickstart/README.md) for supported runtimes.
+Start with the [README](README.md) for the method and the [quickstart](README.md#quickstart) for supported runtimes.
 
 ## Code map
 
