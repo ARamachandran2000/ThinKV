@@ -1,32 +1,40 @@
 # Quickstart
 
-Run from the repository root after installing the relevant extra.
+Run the commands for your runtime from the repository root with Python 3.12
+and one NVIDIA GPU.
 
-| Runtime | Entry point |
-| --- | --- |
-| Python and PyTorch | [CPU cache example](pytorch/cache.py) |
-| Transformers | [Single-sequence generation](transformers/generate.py) |
-| vLLM | [Single-GPU batched generation](vllm/generate.py) |
+## Transformers
 
-```sh
-python -m pip install -e .
-python quickstart/pytorch/cache.py
-```
+On an NVIDIA GPU, run the bundled DeepSeek-R1-Distill-Llama-8B policy with its
+matching checkpoint.
 
 ```sh
 python -m pip install -e '.[transformers,triton]'
-MODEL=/path/to/DeepSeek-R1-Distill-Llama-8B
-POLICY=configs/policies/deepseek-r1-distill-llama-8b.json
-python quickstart/transformers/generate.py --model "$MODEL" --policy "$POLICY"
+python quickstart/transformers/generate.py \
+  --model deepseek-ai/DeepSeek-R1-Distill-Llama-8B \
+  --policy configs/policies/deepseek-r1-distill-llama-8b.json \
+  --prompt "Compute 23 times 19." --max-new-tokens 256
 ```
+
+## vLLM
+
+This example uses the ThinKV worker in vLLM 0.34.0 on one NVIDIA GPU.
 
 ```sh
 python -m pip install -e '.[vllm]'
-python quickstart/vllm/generate.py --model "$MODEL" --policy "$POLICY" \
-  --prompt "Factor 221." --prompt "Compute 23 times 19."
+python quickstart/vllm/generate.py \
+  --model deepseek-ai/DeepSeek-R1-Distill-Llama-8B \
+  --policy configs/policies/deepseek-r1-distill-llama-8b.json \
+  --prompt "Compute 23 times 19." --prompt "Compute 3 times 4." --max-new-tokens 256
 ```
 
-The examples use the library defaults. GPU paths are selected from the device and model geometry. Use a policy calibrated for your checkpoint. [Sparsity profiling](../experiments/sparsity_profiling/README.md)
+## Use another checkpoint
+
+Both generators accept a Hugging Face model ID or a local checkpoint directory.
+The adapters support stock Llama and Qwen3 checkpoints with full attention
+and default or Llama 3 RoPE. Fit a separate policy for each checkpoint and
+pass its JSON file as `--policy`. GPU kernels are selected from the device
+and model geometry. [Sparsity profiling](../experiments/sparsity_profiling/README.md)
 
 ## Adaptive retention
 

@@ -8,7 +8,7 @@ Start with the [examples](quickstart/README.md) and [code map](AGENTS.md). A cha
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -e '.[dev]'
-python quickstart/pytorch/cache.py
+python .github/scripts/cache_smoke.py
 thinkv-eval --help
 ```
 

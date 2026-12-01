@@ -22,5 +22,5 @@ jobs:
           python -m pip install build
           python -m build
           python -m pip install dist/*.whl
-          python quickstart/pytorch/cache.py
+          python .github/scripts/cache_smoke.py
           thinkv-eval --help

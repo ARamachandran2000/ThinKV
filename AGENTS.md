@@ -13,7 +13,7 @@ Start with the [README](README.md) for the method and the [quickstart](quickstar
 | GPU decode controller and graph replay | `src/thinkv/runtime/` |
 | Model and scheduler adapters | `src/thinkv/transformers.py`, `serving.py`, `vllm_worker.py` |
 | Scoring and reproducibility | `src/thinkv/evaluation.py`, `experiments/`, `experiments/sparsity_profiling/` |
-| Integration examples | `quickstart/pytorch/`, `quickstart/transformers/`, `quickstart/vllm/` |
+| Integration examples | `quickstart/transformers/`, `quickstart/vllm/` |
 
 ## Decode lifecycle
 
@@ -33,7 +33,7 @@ The adapter probes the calibrated layers at a refresh and reuses that decision u
 
 ```sh
 python -m pip install -e '.[dev]'
-python quickstart/pytorch/cache.py
+python .github/scripts/cache_smoke.py
 thinkv-eval --help
 python -m build
 ```

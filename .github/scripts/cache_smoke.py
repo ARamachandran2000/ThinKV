@@ -1,4 +1,4 @@
-"""Run thought-adaptive prefill and decode on CPU without a model checkpoint."""
+"""Smoke-test cache prefill and decode on CPU without a model checkpoint."""
 
 import torch
 
